@@ -1,0 +1,1128 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CaseLine Twin</title>
+<style>
+:root{
+  color-scheme: light;
+  --bg:#f4f5f7; --surface:#ffffff; --ink:#191919; --ink2:#5f6368; --line:#dde0e4; --grid:#eceef1;
+  --accent:#1b64be; --accent-soft:#e6effa;
+  --s1:#257de0; --s2:#f47230;
+  --busy:#0aac23; --blocked:#fbb315; --starved:#c9cdd2; --down:#dc3c3d;
+  --pos:#257de0; --neg:#ec4647;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:var(--ink)}
+header{background:#102a43;color:#fff;padding:14px 24px;display:flex;align-items:baseline;gap:16px;flex-wrap:wrap}
+header h1{font-size:19px;margin:0;font-weight:650;letter-spacing:.2px}
+header .sub{color:#b8c4d0;font-size:13px}
+nav{display:flex;gap:2px;background:#102a43;padding:0 16px;flex-wrap:wrap}
+nav button{background:none;border:0;color:#b8c4d0;padding:10px 16px;font:inherit;font-weight:550;cursor:pointer;border-bottom:3px solid transparent}
+nav button.on{color:#fff;border-bottom-color:#6aabf1}
+nav button:hover{color:#fff}
+main{max-width:1280px;margin:0 auto;padding:18px 20px 60px}
+section.tab{display:none} section.tab.on{display:block}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-bottom:16px}
+.card h2{font-size:15px;margin:0 0 10px;font-weight:650}
+.card h3{font-size:14px;margin:14px 0 6px}
+.row{display:flex;gap:16px;flex-wrap:wrap}
+.grow{flex:1 1 0;min-width:280px}
+.ctrl{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+label{color:var(--ink2);font-size:13px}
+input[type=number],select,input[type=text]{font:inherit;padding:5px 7px;border:1px solid var(--line);border-radius:6px;background:#fff;color:var(--ink)}
+input[type=number]{width:84px}
+button.b{font:inherit;font-weight:550;padding:6px 13px;border-radius:7px;border:1px solid var(--accent);background:var(--accent);color:#fff;cursor:pointer}
+button.b.sec{background:#fff;color:var(--accent)}
+button.b:disabled{opacity:.5;cursor:default}
+canvas{display:block;width:100%;height:auto;background:#fafbfc;border-radius:8px;border:1px solid var(--grid)}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.tile{border:1px solid var(--line);border-radius:8px;padding:9px 11px;background:#fff}
+.tile .k{font-size:12px;color:var(--ink2)}
+.tile .v{font-size:21px;font-weight:650;font-variant-numeric:tabular-nums}
+.tile .d{font-size:12px;color:var(--ink2)}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th,td{border-bottom:1px solid var(--grid);padding:5px 7px;text-align:right;font-size:13px}
+th{color:var(--ink2);font-weight:600;background:#fafbfc}
+th:first-child,td:first-child{text-align:left}
+td input[type=number]{width:72px}
+#lccPar input[type=number]{width:110px}
+.tags{font-family:var(--mono);font-size:12px;background:#0f1720;color:#cfe3f7;border-radius:8px;padding:10px;height:330px;overflow:auto}
+.tags .n{color:#8fb3d9}.tags .q{color:#7ee787}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--ink2);margin:6px 0}
+.legend i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.note{font-size:12.5px;color:var(--ink2)}
+.tip{position:fixed;pointer-events:none;background:#fff;border:1px solid var(--line);box-shadow:0 4px 14px rgba(0,0,0,.12);border-radius:7px;padding:7px 9px;font-size:12.5px;display:none;z-index:9;max-width:280px}
+.chart svg{display:block;width:100%;height:auto}
+.badge{display:inline-block;padding:1px 7px;border-radius:10px;font-size:12px;background:var(--accent-soft);color:var(--accent);font-weight:600}
+.upg label{display:block;color:var(--ink);margin:4px 0}
+.upg .note{margin-left:24px}
+.wk h3{margin-top:22px;font-size:15px}
+.wk p,.wk li{max-width:900px}
+.wk table.rec td{height:26px}
+.prog{height:6px;background:var(--grid);border-radius:4px;overflow:hidden;margin-top:8px}
+.prog div{height:100%;width:0;background:var(--accent)}
+.lt{color:var(--ink2);font-size:12px}
+.scroll{overflow-x:auto}
+.map th,.map td{text-align:left}
+@media print{header,nav,.noprint{display:none!important} section.tab{display:none!important} section#t-act{display:block!important} body{background:#fff} .card{border:0}}
+</style>
+</head>
+<body>
+<header><h1>CaseLine Twin</h1><span class="sub">Discrete-event model of CaseLine, a six-station cyber-physical line that assembles phone cases — Top case → Measure → Bottom case → Press → Heat tunnel → Output</span></header>
+<nav id="nav">
+  <button data-t="live" class="on">Line twin</button>
+  <button data-t="setup">Model setup</button>
+  <button data-t="doe">Experiments</button>
+  <button data-t="lcc">Lifecycle cost</button>
+  <button data-t="act">Activities</button>
+</nav>
+<main>
+
+<!-- LIVE -->
+<section class="tab on" id="t-live">
+  <div class="card">
+    <div class="ctrl">
+      <button class="b" id="bStart">Start</button>
+      <button class="b sec" id="bReset">Reset</button>
+      <label>Speed <select id="speed"><option value="1">1×</option><option value="10">10×</option><option value="60" selected>60×</option><option value="300">300×</option><option value="1200">1200×</option></select></label>
+      <label>Random seed <input type="number" id="seed" value="1" min="1"></label>
+      <button class="b sec" id="bShift">Run whole shift</button>
+      <span style="flex:1"></span>
+      <span class="badge" id="clock">00:00:00</span>
+      <span class="lt" id="liveScenario"></span>
+    </div>
+    <div class="row" style="margin-top:12px">
+      <div class="grow" style="flex:3"><canvas id="cv" width="980" height="330"></canvas>
+        <div class="legend"><span><i style="background:var(--busy)"></i>Busy</span><span><i style="background:var(--blocked)"></i>Blocked (finished, next section full)</span><span><i style="background:var(--starved)"></i>Starved (waiting for a carrier)</span><span><i style="background:var(--down)"></i>Down (breakdown)</span><span>● carrier with part &nbsp;○ empty carrier</span></div>
+      </div>
+      <div class="grow" style="flex:1.25;min-width:260px"><div class="lt" style="margin-bottom:4px">Live data tags (OPC UA style)</div><div class="tags" id="tags"></div></div>
+    </div>
+  </div>
+  <div class="card"><h2>Shift performance <span class="lt" id="kpiNote"></span></h2><div class="tiles" id="tiles"></div></div>
+  <div class="row">
+    <div class="card grow"><h2>Cumulative good output vs demand</h2><div class="chart" id="chCum"></div></div>
+    <div class="card grow"><h2>Station state breakdown</h2><div class="chart" id="chState"></div></div>
+  </div>
+  <div class="card"><h2>Station performance</h2><div class="scroll"><table id="stTable"></table></div>
+    <div class="ctrl noprint" style="margin-top:10px">
+      <button class="b sec" id="xSeries">Download time-series (CSV)</button>
+      <button class="b sec" id="xParts">Download part log (CSV)</button>
+      <button class="b sec" id="xCT">Download cycle-time samples (CSV)</button>
+    </div>
+  </div>
+  <div class="card"><h2>Replications</h2>
+    <div class="ctrl"><label>Replications <input type="number" id="nReps" value="5" min="2" max="50"></label><button class="b" id="bReps">Run replications</button><span class="note">Each replication is one shift with a different random seed. Report the mean and the spread, not a single run.</span></div>
+    <div class="scroll" style="margin-top:10px"><table id="repTable"></table></div>
+  </div>
+</section>
+
+<!-- SETUP -->
+<section class="tab" id="t-setup">
+  <div class="card"><h2>Stations</h2>
+    <p class="note">Cycle time is the mean processing time per carrier. CV is the coefficient of variation of that time. MTBF is counted in operating (busy) time. Defect rate is the chance that the operation spoils the part. Power is drawn when idle/when processing.</p>
+    <div class="scroll"><table id="stEdit"></table></div>
+  </div>
+  <div class="row">
+    <div class="card grow"><h2>Line and shift</h2><table id="glEdit"></table></div>
+    <div class="card grow"><h2>Costs</h2><table id="costEdit"></table></div>
+  </div>
+  <div class="card upg"><h2>Improvement options applied to the Line twin and Experiments tabs</h2><div id="upgLive"></div>
+    <h3>Option catalogue (edit costs to match your own quotes)</h3><table id="upgEdit"></table></div>
+  <div class="card ctrl">
+    <button class="b sec" id="bDefaults">Restore defaults</button>
+    <button class="b sec" id="bSave">Save model (JSON)</button>
+    <label class="b sec" style="color:var(--accent);border:1px solid var(--accent);border-radius:7px;padding:6px 13px;cursor:pointer">Load model<input type="file" id="fLoad" accept=".json" hidden></label>
+    <span class="note">Default values are illustrative. In a real study they would come from timings measured on the line (MES records, stopwatch studies).</span>
+  </div>
+</section>
+
+<!-- DOE -->
+<section class="tab" id="t-doe">
+  <div class="card"><h2>Two-level full factorial experiment</h2>
+    <p class="note">Choose 2–4 factors and a low and high level for each. Every combination is simulated (2<sup>k</sup> runs × replications) using the current model setup. Effect = mean response at the high level − mean at the low level.</p>
+    <div class="scroll"><table id="facTable"></table></div>
+    <div class="ctrl" style="margin-top:10px">
+      <label>Response <select id="resp"></select></label>
+      <label>Replications per run <input type="number" id="doeReps" value="3" min="1" max="20"></label>
+      <button class="b" id="bDoe">Run experiment</button>
+      <button class="b sec" id="xDoe" disabled>Download results (CSV)</button>
+    </div>
+    <div class="prog"><div id="doeProg"></div></div>
+  </div>
+  <div class="row">
+    <div class="card grow"><h2>Design matrix and results</h2><div class="scroll"><table id="doeTable"></table></div></div>
+    <div class="card grow"><h2>Effects (sorted by size)</h2><div class="chart" id="chEff"></div><p class="note" id="effNote"></p></div>
+  </div>
+  <div class="card"><h2>One-factor sweep</h2>
+    <div class="ctrl"><label>Factor <select id="swF"></select></label><label>From <input type="number" id="swA" value="3"></label><label>To <input type="number" id="swB" value="10"></label><label>Step <input type="number" id="swS" value="1"></label><label>Replications <input type="number" id="swR" value="3" min="1"></label><button class="b" id="bSweep">Run sweep</button></div>
+    <div class="row" style="margin-top:8px"><div class="grow chart" id="chSw1"></div><div class="grow chart" id="chSw2"></div></div>
+    <div class="scroll"><table id="swTable"></table></div>
+  </div>
+</section>
+
+<!-- LCC -->
+<section class="tab" id="t-lcc">
+  <div class="card"><h2>Lifecycle cost comparison</h2>
+    <p class="note">Each year of the horizon is simulated with the equipment one year older (MTBF falls by the ageing rate). Year 0 holds the capital cost. Energy, labour, repairs, materials and fixed annual costs follow; the final year carries the end-of-life cost less any residual value. Energy and labour are charged for every planned shift.</p>
+    <table id="lccPar" style="max-width:720px"></table>
+  </div>
+  <div class="row">
+    <div class="card grow upg"><h2><i style="display:inline-block;width:11px;height:11px;border-radius:3px;background:var(--s1)"></i> Scenario A</h2><div id="upgA"></div></div>
+    <div class="card grow upg"><h2><i style="display:inline-block;width:11px;height:11px;border-radius:3px;background:var(--s2)"></i> Scenario B</h2><div id="upgB"></div></div>
+  </div>
+  <div class="card ctrl"><label>Replications per year <input type="number" id="lccReps" value="3" min="1" max="10"></label><button class="b" id="bLcc">Compare scenarios</button><button class="b sec" id="xLcc" disabled>Download yearly table (CSV)</button><div class="prog" style="flex:1"><div id="lccProg"></div></div></div>
+  <div class="card"><h2>Summary</h2><div class="scroll"><table id="lccSum"></table></div><p class="note" id="lccNote"></p></div>
+  <div class="row">
+    <div class="card grow"><h2>Cumulative discounted net cash flow (£)</h2><div class="chart" id="chLcc"></div></div>
+    <div class="card grow"><h2>Discounted cost breakdown over the life (£)</h2><div class="chart" id="chLccBar"></div></div>
+  </div>
+  <div class="card"><h2>Year by year <select id="lccShow"><option value="A">Scenario A</option><option value="B">Scenario B</option></select></h2><div class="scroll"><table id="lccYears"></table></div></div>
+</section>
+
+<!-- ACTIVITIES -->
+<section class="tab wk" id="t-act">
+  <div class="card">
+    <div class="ctrl noprint" style="justify-content:flex-end"><button class="b sec" onclick="window.print()">Print worksheet</button></div>
+    <h2 style="font-size:18px">Tutorial worksheet — using a digital model to improve a manufacturing system</h2>
+    <p>Work in your coursework groups. Each activity uses one tab of this tool. Record your numbers in the tables, because you will need evidence of this kind for the technical report. Keep the default model unless an activity tells you to change it, and press <b>Restore defaults</b> on the Model setup tab before each new activity.</p>
+    <table class="map" style="max-width:820px"><tr><th>Activity</th><th>DMAIC step</th><th>Links to</th></tr>
+      <tr><td>1 · What kind of twin is this?</td><td>Define</td><td>Lecture concepts (Part D: agree roles now)</td></tr>
+      <tr><td>2 · Benchmark the current state</td><td>Measure</td><td><b>Part A</b></td></tr>
+      <tr><td>3 · Is the model valid?</td><td>Measure</td><td><b>Part A</b></td></tr>
+      <tr><td>4 · Which factors matter?</td><td>Analyse</td><td><b>Part B</b></td></tr>
+      <tr><td>5 · Make the case on lifecycle cost</td><td>Improve</td><td><b>Part C</b></td></tr>
+      <tr><td>6 · The line through its life</td><td>Control</td><td>Learning outcome 1 and Part C</td></tr></table>
+    <p class="note">Short on time? Do Activities 2, 4 and 5 first: they cover Parts A, B and C.</p>
+
+    <h3>Activity 1 — What kind of twin is this? (10 min, Line twin tab · Define)</h3>
+    <ol>
+      <li>Press <b>Start</b> at 60× and watch for two simulated hours. Locate on screen the five components of a digital twin from the lecture: physical asset, digital model, data connection, analytics and user interface. Which are missing or only imitated here?</li>
+      <li>The tag panel mimics what an OPC UA client would read from the station PLCs. Name two tags you would need from the physical CaseLine to keep this model synchronised, and say which layer of the layered architecture each belongs to.</li>
+      <li>Kritzinger et al. (2018) separate a <i>digital model</i> (no automatic data flow), a <i>digital shadow</i> (automatic flow physical → digital) and a <i>digital twin</i> (automatic flow both ways). Which is this tool? What would have to be added to CaseLine to move it one step up?</li>
+      <li>Which maturity level does this tool reach: <i>descriptive</i> (mirrors the current state), <i>predictive</i> (forecasts and runs what-if scenarios) or <i>prescriptive</i> (recommends or carries out actions)? Give one example from the tool to support your answer.</li>
+    </ol>
+
+    <h3>Activity 2 — Benchmark the current state (15 min, Line twin tab · Measure · Part A)</h3>
+    <ol>
+      <li>Run <b>5 replications</b>. Copy the mean and standard deviation of each measure into the table.</li>
+      <li>Which station is the <i>design</i> bottleneck (longest cycle time per lane) and which is the <i>working</i> bottleneck (highest busy + down share)? Are they the same?</li>
+      <li>Explain the line OEE using its three factors. Which factor offers the most room for improvement?</li>
+      <li>Using the DPMO and sigma level, describe the quality performance in Six Sigma terms. Which station contributes most to scrap? (Hint: Model setup tab, defect rates.)</li>
+      <li>Compare the bottleneck cycle time with the takt time. Can the line meet demand?</li>
+    </ol>
+    <table class="rec"><tr><th>Measure</th><th>Mean</th><th>SD</th><th>Comment</th></tr>
+      <tr><td>Good parts per shift</td><td></td><td></td><td></td></tr><tr><td>Good parts per hour</td><td></td><td></td><td></td></tr>
+      <tr><td>Line OEE (A × P × Q)</td><td></td><td></td><td></td></tr><tr><td>Mean lead time (min)</td><td></td><td></td><td></td></tr>
+      <tr><td>Average WIP</td><td></td><td></td><td></td></tr><tr><td>Energy per good part (Wh)</td><td></td><td></td><td></td></tr>
+      <tr><td>Cost per good part (£)</td><td></td><td></td><td></td></tr><tr><td>DPMO / sigma level</td><td></td><td></td><td></td></tr></table>
+
+    <h3>Activity 3 — Is the model valid? (10 min, Model setup and Line twin tabs · Measure · Part A)</h3>
+    <p>A model is only useful once it has been checked against the real system (verification, validation and accreditation in the lecture, and the end of the Measure step in DMAIC). Below is a shift report exported from the CaseLine manufacturing execution system (MES).</p>
+    <table style="max-width:700px"><tr><th>Shift report (440 min after warm-up)</th><th>Recorded value</th></tr>
+      <tr><td>Good parts</td><td>606</td></tr><tr><td>Scrapped parts</td><td>20</td></tr><tr><td>Mean lead time</td><td>4.2 min</td></tr><tr><td>Energy (line meter)</td><td>25.9 kWh</td></tr>
+      <tr><td>Mean cycle time — Top case / Measure / Bottom case</td><td>20.0 / 14.0 / 24.1 s</td></tr>
+      <tr><td>Mean cycle time — Press / Heat tunnel / Output</td><td>31.0 / 37.0 / 16.0 s</td></tr>
+      <tr><td>Press: stoppages / total downtime</td><td>5 / 37 min</td></tr><tr><td>Heat tunnel: stoppages / total downtime</td><td>2 / 14 min</td></tr></table>
+    <ol>
+      <li>Compare the report with your Activity 2 results. Where does the model disagree by more than 3%?</li>
+      <li>Use the report to recalculate the parameters that differ (for example MTTR = downtime ÷ stoppages). Update them on the Model setup tab and rerun 5 replications.</li>
+      <li>How close can you get? List the remaining sources of error, and say what extra data you would collect from the line.</li>
+    </ol>
+
+    <h3>Activity 4 — Which factors matter, and how do they interact? (15 min, Experiments tab · Analyse · Part B)</h3>
+    <ol>
+      <li><b>Sweep</b> the number of carriers from 3 to 10. Describe the shape of the throughput curve and of the lead-time curve. Check Little's law (WIP = throughput × lead time) for two of the points.</li>
+      <li>Run a 2<sup>3</sup> factorial on <i>number of carriers</i> (4 / 8), <i>heat tunnel lanes</i> (1 / 2) and <i>press cycle time</i> (20 / 28 s), response = good parts per hour, 3 replications.</li>
+      <li>Which effects are largest? Explain the carriers × heat-lane interaction in plain words. Why would changing one factor at a time have given a misleading answer?</li>
+      <li>Repeat with response = cost per good part. Does the ranking of factors change? What does this tell you about choosing the measure for "process efficacy"?</li>
+    </ol>
+    <table class="rec"><tr><th>Effect</th><th>Good parts / h</th><th>Cost per good part</th><th>Interpretation</th></tr>
+      <tr><td>Carriers</td><td></td><td></td><td></td></tr><tr><td>Heat lanes</td><td></td><td></td><td></td></tr><tr><td>Press cycle time</td><td></td><td></td><td></td></tr>
+      <tr><td>Largest interaction</td><td></td><td></td><td></td></tr></table>
+
+    <h3>Activity 5 — Make the case on lifecycle cost (15 min, Lifecycle cost tab · Improve · Part C)</h3>
+    <ol>
+      <li>Keep Scenario A as the current line (no options). In Scenario B choose the package your group would buy with a capital budget of £20,000.</li>
+      <li>Compare over an 8-year horizon: capital cost, lifecycle cost (NPV), cost per part sold, unmet demand, energy and CO<sub>2</sub>, and the net present value of the change.</li>
+      <li>Sensitivity: raise the energy price by 50%, then set the ageing rate to 12% per year. Does your choice still hold? Which assumption is your decision most sensitive to?</li>
+      <li>The cheapest option to buy is not always the cheapest to own. Find one option where this is true in the model and explain why.</li>
+    </ol>
+    <table class="rec"><tr><th></th><th>Capex (£)</th><th>LCC NPV (£)</th><th>£ / part sold</th><th>Unmet demand</th><th>Net NPV (£)</th><th>CO<sub>2</sub> (t)</th></tr>
+      <tr><td>A: current line</td><td></td><td></td><td></td><td></td><td></td><td></td></tr><tr><td>B: your package</td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+      <tr><td>B with energy +50%</td><td></td><td></td><td></td><td></td><td></td><td></td></tr></table>
+
+    <h3>Activity 6 — The line through its life (10 min, discussion · Control · LO1)</h3>
+    <ol>
+      <li>On the Model setup tab set <i>Years in service</i> to 0, 4 and 8 and run 5 replications each. How do availability, cost per part and the working bottleneck change as the line ages?</li>
+      <li>Set demand growth to 10% per year on the Lifecycle cost tab. In which year does the current line run out of capacity? Which life-phase decision (maintain, upgrade, reconfigure, replace) would you make, and when?</li>
+      <li>For one phase of the line's life (design, commissioning, operation, reconfiguration, end of life), describe what a digital twin could do that this tool cannot.</li>
+    </ol>
+    <p class="note">Exit question: for the system in your own report, write one sentence on what you would measure first, and why.</p>
+    <p class="note">For Part D, note who did what in each activity, how you decided, and any problems you met.</p>
+    <p class="note">Reference: Kritzinger, W., Karner, M., Traar, G., Henjes, J. and Sihn, W. (2018) Digital Twin in manufacturing: a categorical literature review and classification. <i>IFAC-PapersOnLine</i>, 51(11), pp. 1016–1022.</p>
+  </div>
+</section>
+</main>
+<div class="tip" id="tip"></div>
+
+<script>
+/* CaseLine model: closed-loop carrier line, time-stepped (1 s) discrete simulation */
+const Engine = (function () {
+  'use strict';
+
+  function makeRng(seed) {
+    let a = (seed >>> 0) || 1;
+    return function () {
+      a |= 0; a = (a + 0x6D2B79F5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  function normal(r) {
+    let u = 0, v = 0;
+    while (u === 0) u = r();
+    while (v === 0) v = r();
+    return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
+  }
+  function lognorm(r, mean, cv) {
+    if (!(cv > 0)) return mean;
+    const s2 = Math.log(1 + cv * cv);
+    const mu = Math.log(mean) - s2 / 2;
+    return Math.exp(mu + Math.sqrt(s2) * normal(r));
+  }
+  function expo(r, mean) { return -mean * Math.log(1 - r()); }
+
+  // Acklam inverse normal CDF
+  function invNorm(p) {
+    if (p <= 0) return -Infinity; if (p >= 1) return Infinity;
+    const a = [-3.969683028665376e+01, 2.209460984245205e+02, -2.759285104469687e+02, 1.383577518672690e+02, -3.066479806614716e+01, 2.506628277459239e+00];
+    const b = [-5.447609879822406e+01, 1.615858368580409e+02, -1.556989798598866e+02, 6.680131188771972e+01, -1.328068155288572e+01];
+    const c = [-7.784894002430293e-03, -3.223964580411365e-01, -2.400758277161838e+00, -2.549732539343734e+00, 4.374664141464968e+00, 2.938163982698783e+00];
+    const d = [7.784695709041462e-03, 3.224671290700398e-01, 2.445134137142996e+00, 3.754408661907416e+00];
+    const pl = 0.02425; let q, r;
+    if (p < pl) { q = Math.sqrt(-2 * Math.log(p)); return (((((c[0]*q+c[1])*q+c[2])*q+c[3])*q+c[4])*q+c[5])/((((d[0]*q+d[1])*q+d[2])*q+d[3])*q+1); }
+    if (p <= 1 - pl) { q = p - 0.5; r = q*q; return (((((a[0]*r+a[1])*r+a[2])*r+a[3])*r+a[4])*r+a[5])*q/(((((b[0]*r+b[1])*r+b[2])*r+b[3])*r+b[4])*r+1); }
+    q = Math.sqrt(-2 * Math.log(1 - p)); return -(((((c[0]*q+c[1])*q+c[2])*q+c[3])*q+c[4])*q+c[5])/((((d[0]*q+d[1])*q+d[2])*q+d[3])*q+1);
+  }
+
+  const BASE = {
+    shiftMin: 450,        // planned production time per shift (min)
+    warmupMin: 10,        // excluded from statistics
+    carriers: 6,
+    segCap: 3,            // carriers that fit on each conveyor section
+    transferS: 6,         // travel time between stations (s)
+    conveyorKW: 0.4,
+    standby: 1,           // idle-power factor for heat tunnel lanes (1 = no standby mode)
+    ageYears: 0,          // years in service (reduces MTBF)
+    ageRate: 0.06,        // fractional MTBF loss per year of service
+    demandPerShift: 680,  // good parts required per shift
+    cost: { energy: 0.28, operators: 1, labourRate: 22, material: 2.5, repairCost: 20 },
+    stations: [
+      { id: 'top',     name: 'Top case',    ct: 20, cv: 0.08, servers: 1, mtbf: 240, mttr: 3, defect: 0.4, pIdle: 0.10, pBusy: 0.35 },
+      { id: 'measure', name: 'Measure',     ct: 14, cv: 0.05, servers: 1, mtbf: 480, mttr: 2, defect: 0.1, pIdle: 0.08, pBusy: 0.15 },
+      { id: 'bottom',  name: 'Bottom case', ct: 24, cv: 0.10, servers: 1, mtbf: 180, mttr: 4, defect: 0.8, pIdle: 0.10, pBusy: 0.40 },
+      { id: 'press',   name: 'Press',       ct: 28, cv: 0.12, servers: 1, mtbf: 60,  mttr: 6, defect: 1.2, pIdle: 0.20, pBusy: 1.10 },
+      { id: 'heat',    name: 'Heat tunnel', ct: 36, cv: 0.04, servers: 1, mtbf: 300, mttr: 5, defect: 0.6, pIdle: 1.20, pBusy: 1.60 },
+      { id: 'output',  name: 'Output',      ct: 16, cv: 0.06, servers: 1, mtbf: 400, mttr: 2, defect: 0.0, pIdle: 0.08, pBusy: 0.20 }
+    ]
+  };
+
+  const UPGRADES = [
+    { id: 'servoPress', name: 'Servo press retrofit', capex: 9000, annual: 0,
+      note: 'Press cycle time −30%, busy power +0.3 kW',
+      apply: c => { const s = c.stations[3]; s.ct *= 0.7; s.pBusy += 0.3; } },
+    { id: 'heatLane2', name: 'Second heat-tunnel lane', capex: 14000, annual: 0,
+      note: 'Heat tunnel capacity 2 carriers (idle heating doubles)',
+      apply: c => { c.stations[4].servers = 2; } },
+    { id: 'pm', name: 'Preventive maintenance plan', capex: 0, annual: 9000,
+      note: 'MTBF ×1.8 on all stations, ageing rate halved',
+      apply: c => { c.stations.forEach(s => s.mtbf *= 1.8); c.ageRate *= 0.5; } },
+    { id: 'vision', name: 'Vision-guided fixtures', capex: 6000, annual: 0,
+      note: 'Defect rate at Bottom case and Press −60%',
+      apply: c => { c.stations[2].defect *= 0.4; c.stations[3].defect *= 0.4; } },
+    { id: 'standby', name: 'Heat-tunnel standby control', capex: 1200, annual: 0,
+      note: 'Idle heating power −65% when a lane is empty',
+      apply: c => { c.standby = 0.35; } },
+    { id: 'extraCarriers', name: 'Three extra carriers', capex: 1500, annual: 0,
+      note: 'Carriers +3',
+      apply: c => { c.carriers += 3; } }
+  ];
+
+  function clone(o) { return JSON.parse(JSON.stringify(o)); }
+
+  function withUpgrades(cfg, ids, catalog) {
+    const c = clone(cfg);
+    (catalog || UPGRADES).forEach(u => { if (ids.indexOf(u.id) >= 0) u.apply(c); });
+    return c;
+  }
+
+  class Sim {
+    constructor(cfg, seed) {
+      this.cfg = cfg;
+      this.r = makeRng(seed || 1);
+      this.t = 0;
+      this.T = Math.round(cfg.shiftMin * 60);
+      this.warm = Math.round(cfg.warmupMin * 60);
+      const n = cfg.stations.length;
+      const ageF = Math.pow(1 - cfg.ageRate, cfg.ageYears);
+      this.st = cfg.stations.map(s => ({
+        p: s, mtbfS: Math.max(1, s.mtbf * 60 * ageF), servers: [],
+        down: false, downRem: 0, ttf: 0,
+        c: { busy: 0, blocked: 0, starved: 0, down: 0, failures: 0, processed: 0, defects: 0, downS: 0 },
+        ctSamples: []
+      }));
+      this.st.forEach(s => {
+        for (let k = 0; k < s.p.servers; k++) s.servers.push({ state: 'idle', rem: 0, car: null });
+        s.ttf = expo(this.r, s.mtbfS);
+      });
+      this.seg = [];
+      for (let i = 0; i < n; i++) this.seg.push([]);
+      this.cars = [];
+      for (let k = 0; k < cfg.carriers; k++) {
+        const car = { id: k + 1, part: null };
+        this.cars.push(car);
+        this.seg[0].push({ car, enter: -cfg.transferS, ready: 0 });
+      }
+      this.partId = 0;
+      this.out = { good: 0, scrap: 0, started: 0, goodAll: 0 };
+      this.lead = [];
+      this.parts = [];
+      this.kWh = 0; this.kWhAll = 0; this.wipSum = 0; this.measS = 0;
+      this.series = [];
+      this.lastPower = 0;
+    }
+    segCap(i) { return i === 0 ? this.cfg.segCap + this.cfg.carriers : this.cfg.segCap; }
+    step() {
+      const t = this.t, cfg = this.cfg, n = this.st.length, meas = t >= this.warm;
+      let power = cfg.conveyorKW;
+      for (let i = n - 1; i >= 0; i--) {
+        const s = this.st[i], p = s.p;
+        const idleF = (p.id === 'heat') ? cfg.standby : 1;
+        if (s.down) {
+          s.downRem -= 1;
+          if (meas) { s.c.down += s.servers.length; s.c.downS += 1; }
+          power += s.servers.length * p.pIdle;
+          if (s.downRem <= 0) { s.down = false; s.ttf = expo(this.r, s.mtbfS); }
+          continue;
+        }
+        let anyBusy = false, nBusy = 0, nIdle = 0;
+        for (const sv of s.servers) {
+          if (sv.state === 'busy') {
+            sv.rem -= 1;
+            if (sv.rem <= 0) {
+              sv.state = 'done';
+              if (sv.car.part && this.r() < p.defect / 100) { sv.car.part.defect = true; if (meas) s.c.defects++; }
+              if (meas) s.c.processed++;
+              if (i === n - 1 && sv.car.part) { // unload at output
+                const part = sv.car.part;
+                part.end = t + 1;
+                if (part.end > this.warm) {
+                  if (part.defect) this.out.scrap++; else this.out.good++;
+                  this.lead.push(part.end - part.start);
+                  if (this.parts.length < 5000) this.parts.push({ id: part.id, start: part.start, end: part.end, good: !part.defect });
+                }
+                if (!part.defect) this.out.goodAll++;
+                sv.car.part = null;
+              }
+            }
+          }
+          if (sv.state === 'done') {
+            const j = (i + 1) % n, q = this.seg[j];
+            if (q.length < this.segCap(j)) {
+              q.push({ car: sv.car, enter: t, ready: t + cfg.transferS });
+              sv.car = null; sv.state = 'idle';
+            }
+          }
+          if (sv.state === 'idle') {
+            const q = this.seg[i];
+            if (q.length && q[0].ready <= t) {
+              const e = q.shift();
+              sv.car = e.car;
+              if (i === 0) {
+                this.partId++;
+                sv.car.part = { id: this.partId, start: t, defect: false };
+                if (meas) this.out.started++;
+              }
+              const ctS = lognorm(this.r, p.ct, p.cv);
+              if (meas && s.ctSamples.length < 3000) s.ctSamples.push(ctS);
+              sv.rem = Math.max(1, Math.round(ctS));
+              sv.state = 'busy';
+            }
+          }
+          if (sv.state === 'busy') { anyBusy = true; nBusy++; if (meas) s.c.busy++; }
+          else if (sv.state === 'done') { if (meas) s.c.blocked++; nIdle++; }
+          else { if (meas) s.c.starved++; nIdle++; }
+        }
+        power += nBusy * p.pBusy + nIdle * p.pIdle * idleF;
+        if (anyBusy) {
+          s.ttf -= 1;
+          if (s.ttf <= 0) {
+            s.down = true; s.downRem = Math.max(1, Math.round(lognorm(this.r, p.mttr * 60, 0.5)));
+            if (meas) s.c.failures++;
+          }
+        }
+      }
+      const e = power / 3600;
+      this.kWhAll += e; this.lastPower = power;
+      if (meas) {
+        this.kWh += e; this.measS++;
+        let wip = 0; for (const c of this.cars) if (c.part) wip++;
+        this.wipSum += wip;
+      }
+      if (t % 60 === 0) {
+        this.series.push({ t, good: this.out.goodAll, power,
+          states: this.st.map(s => s.down ? 'down' : (s.servers.some(v => v.state === 'busy') ? 'busy' : (s.servers.some(v => v.state === 'done') ? 'blocked' : 'starved'))) });
+      }
+      this.t++;
+    }
+    done() { return this.t >= this.T; }
+    run() { while (this.t < this.T) this.step(); return this.results(); }
+    stationState(i) {
+      const s = this.st[i];
+      if (s.down) return 'down';
+      if (s.servers.some(v => v.state === 'busy')) return 'busy';
+      if (s.servers.some(v => v.state === 'done')) return 'blocked';
+      return 'starved';
+    }
+    results() {
+      const cfg = this.cfg, S = Math.max(1, this.measS);
+      const total = this.out.good + this.out.scrap;
+      const ideal = cfg.stations.map(s => s.ct / s.servers);
+      const idealCT = Math.max.apply(null, ideal);
+      const bnIdx = ideal.indexOf(idealCT);
+      const stations = this.st.map((s, i) => {
+        const k = s.servers.length * S;
+        const busy = s.c.busy / k, blocked = s.c.blocked / k, starved = s.c.starved / k, down = s.c.down / k;
+        const A = 1 - down;
+        const P = A > 0 ? Math.min(1, (s.c.processed * s.p.ct / s.servers.length) / (S * A)) : 0;
+        const Q = s.c.processed ? 1 - s.c.defects / s.c.processed : 1;
+        return { name: s.p.name, id: s.p.id, busy, blocked, starved, down, failures: s.c.failures,
+          processed: s.c.processed, A, P, Q, oee: A * P * Q,
+          ctMean: mean(s.ctSamples), ctSd: sd(s.ctSamples), ctSamples: s.ctSamples };
+      });
+      // working bottleneck: highest busy + down share
+      let wb = 0; stations.forEach((s, i) => { if (s.busy + s.down > stations[wb].busy + stations[wb].down) wb = i; });
+      const oee = this.out.good * idealCT / S;
+      const Q = total ? this.out.good / total : 1;
+      const A = stations[bnIdx].A;
+      const P = (A * Q) > 0 ? oee / (A * Q) : 0;
+      const hours = S / 3600;
+      const cst = cfg.cost;
+      const failures = stations.reduce((a, s) => a + s.failures, 0);
+      const costs = {
+        energy: this.kWh * cst.energy,
+        labour: cst.operators * cst.labourRate * hours,
+        material: this.out.started * cst.material,
+        repair: failures * cst.repairCost
+      };
+      costs.total = costs.energy + costs.labour + costs.material + costs.repair;
+      costs.perGood = this.out.good ? costs.total / this.out.good : NaN;
+      const dpmo = total ? this.out.scrap / total * 1e6 : 0;
+      const sigma = this.out.scrap === 0 ? Infinity : invNorm(1 - dpmo / 1e6) + 1.5;
+      const ls = this.lead.slice().sort((a, b) => a - b);
+      return {
+        hours, good: this.out.good, scrap: this.out.scrap, total, started: this.out.started,
+        perHour: this.out.good / hours, oee, A, P, Q, idealCT, designBottleneck: cfg.stations[bnIdx].name,
+        workingBottleneck: stations[wb].name, stations,
+        leadMean: mean(ls) / 60, leadP90: (ls.length ? ls[Math.floor(0.9 * (ls.length - 1))] : 0) / 60,
+        wip: this.wipSum / S, kWh: this.kWh, kWhPerGood: this.out.good ? this.kWh / this.out.good : NaN,
+        costs, failures, dpmo, sigma, series: this.series, parts: this.parts,
+        demand: cfg.demandPerShift * (S / (cfg.shiftMin * 60)),
+        takt: (cfg.shiftMin * 60) / cfg.demandPerShift
+      };
+    }
+  }
+
+  function mean(a) { if (!a.length) return 0; let s = 0; for (const x of a) s += x; return s / a.length; }
+  function sd(a) { if (a.length < 2) return 0; const m = mean(a); let s = 0; for (const x of a) s += (x - m) * (x - m); return Math.sqrt(s / (a.length - 1)); }
+
+  function simulate(cfg, seed) { return new Sim(cfg, seed).run(); }
+
+  const METRICS = {
+    perHour:    { label: 'Good parts per hour', fmt: 1, get: r => r.perHour },
+    good:       { label: 'Good parts per shift', fmt: 0, get: r => r.good },
+    oee:        { label: 'Line OEE (%)', fmt: 1, get: r => r.oee * 100 },
+    costPerGood:{ label: 'Cost per good part (£)', fmt: 3, get: r => r.costs.perGood },
+    kWhPerGood: { label: 'Energy per good part (Wh)', fmt: 1, get: r => r.kWhPerGood * 1000 },
+    leadMean:   { label: 'Mean lead time (min)', fmt: 2, get: r => r.leadMean },
+    wip:        { label: 'Average WIP (parts)', fmt: 2, get: r => r.wip }
+  };
+
+  function replicate(cfg, reps, seed0) {
+    const out = [];
+    for (let k = 0; k < reps; k++) out.push(simulate(cfg, seed0 + 7919 * k));
+    const agg = {};
+    for (const m in METRICS) {
+      const v = out.map(METRICS[m].get);
+      agg[m] = { mean: mean(v), sd: sd(v), values: v };
+    }
+    return { runs: out, agg };
+  }
+
+  // DOE factors: set(cfg, level) where level is the numeric value
+  const FACTORS = {
+    carriers:  { short: 'Carriers', label: 'Number of carriers', get: c => c.carriers, set: (c, v) => { c.carriers = Math.round(v); }, low: 4, high: 8 },
+    segCap:    { short: 'Section capacity', label: 'Conveyor section capacity', get: c => c.segCap, set: (c, v) => { c.segCap = Math.round(v); }, low: 1, high: 4 },
+    heatLanes: { short: 'Heat lanes', label: 'Heat tunnel lanes', get: c => c.stations[4].servers, set: (c, v) => { c.stations[4].servers = Math.round(v); }, low: 1, high: 2 },
+    pressCT:   { short: 'Press CT', label: 'Press cycle time (s)', get: c => c.stations[3].ct, set: (c, v) => { c.stations[3].ct = v; }, low: 20, high: 28 },
+    heatCT:    { short: 'Heat dwell', label: 'Heat tunnel dwell time (s)', get: c => c.stations[4].ct, set: (c, v) => { c.stations[4].ct = v; }, low: 30, high: 36 },
+    pressMTBF: { short: 'Press MTBF', label: 'Press MTBF (min)', get: c => c.stations[3].mtbf, set: (c, v) => { c.stations[3].mtbf = v; }, low: 60, high: 150 },
+    pressMTTR: { short: 'Press MTTR', label: 'Press MTTR (min)', get: c => c.stations[3].mttr, set: (c, v) => { c.stations[3].mttr = v; }, low: 3, high: 6 },
+    transferS: { short: 'Transfer time', label: 'Conveyor transfer time (s)', get: c => c.transferS, set: (c, v) => { c.transferS = Math.round(v); }, low: 4, high: 8 },
+    ageYears:  { short: 'Age', label: 'Years in service', get: c => c.ageYears, set: (c, v) => { c.ageYears = v; }, low: 0, high: 8 }
+  };
+
+  function factorialDesign(k) {
+    const rows = [];
+    for (let i = 0; i < (1 << k); i++) {
+      const r = []; for (let j = 0; j < k; j++) r.push((i >> j) & 1 ? 1 : -1);
+      rows.push(r);
+    }
+    return rows;
+  }
+  // effects for all subsets (main + interactions) of k factors; y = mean responses per row
+  function effects(design, y, names) {
+    const k = names.length, res = [];
+    for (let mask = 1; mask < (1 << k); mask++) {
+      let s = 0;
+      design.forEach((row, i) => { let sign = 1; for (let j = 0; j < k; j++) if (mask & (1 << j)) sign *= row[j]; s += sign * y[i]; });
+      const label = names.filter((_, j) => mask & (1 << j)).join(' × ');
+      let order = 0; for (let j = 0; j < k; j++) if (mask & (1 << j)) order++;
+      res.push({ label, order, effect: 2 * s / design.length });
+    }
+    return res;
+  }
+
+  // Lifecycle cost of one scenario
+  function lifecycle(baseCfg, upgradeIds, catalog, P, reps, seed) {
+    const cat = catalog || UPGRADES;
+    const cfg0 = withUpgrades(baseCfg, upgradeIds, cat);
+    const capex = cat.filter(u => upgradeIds.indexOf(u.id) >= 0).reduce((a, u) => a + u.capex, 0);
+    const annualFixed = cat.filter(u => upgradeIds.indexOf(u.id) >= 0).reduce((a, u) => a + u.annual, 0);
+    const shiftsYear = P.shiftsPerDay * P.daysPerYear;
+    const years = [];
+    let npv = capex, net = -capex, cumDisc = [capex], cumNet = [-capex], soldTotal = 0, kWhTotal = 0;
+    for (let y = 1; y <= P.horizon; y++) {
+      const c = clone(cfg0); c.ageYears = (baseCfg.ageYears || 0) + y - 1;
+      const R = replicate(c, reps, seed + 101 * y).runs;
+      const avg = f => mean(R.map(f));
+      const goodShift = avg(r => r.good * (c.shiftMin * 60) / (r.hours * 3600));
+      const scale = (c.shiftMin * 60) / (R[0].hours * 3600);
+      const cap = goodShift * shiftsYear;
+      const demand = P.demandYear * Math.pow(1 + P.growth / 100, y - 1);
+      const sold = Math.min(cap, demand), shortfall = Math.max(0, demand - cap);
+      const goodRatio = avg(r => r.total ? r.good / r.total : 1);
+      const kWh = avg(r => r.kWh) * scale * shiftsYear;
+      const energy = kWh * c.cost.energy;
+      const labour = c.cost.operators * c.cost.labourRate * (c.shiftMin / 60) * shiftsYear;
+      const repairs = avg(r => r.failures) * scale * shiftsYear * c.cost.repairCost;
+      const material = (sold / Math.max(0.01, goodRatio)) * c.cost.material;
+      const revenue = sold * P.price;
+      let cost = energy + labour + repairs + material + annualFixed;
+      let eol = 0;
+      if (y === P.horizon) eol = P.eolCost - capex * P.residual / 100;
+      cost += eol;
+      const df = Math.pow(1 + P.rate / 100, y);
+      const disc = cost / df, discNet = (revenue - cost) / df;
+      npv += disc; net += discNet; cumDisc.push(npv); cumNet.push(net); soldTotal += sold; kWhTotal += kWh;
+      years.push({ year: y, age: c.ageYears, cap, demand, sold, shortfall, kWh, energy, labour, repairs, material, fixed: annualFixed, eol, cost, revenue, disc, discNet });
+    }
+    return { capex, years, npv, net, cumDisc, cumNet, soldTotal, kWhTotal, perPart: npv / Math.max(1, soldTotal), co2: kWhTotal * P.co2,
+      shortfall: years.reduce((a, y) => a + y.shortfall, 0) };
+  }
+
+  return { BASE, UPGRADES, FACTORS, METRICS, Sim, simulate, replicate, withUpgrades, clone,
+    factorialDesign, effects, lifecycle, mean, sd, invNorm };
+})();
+
+
+</script>
+<script>
+(function(){
+'use strict';
+const E = Engine;
+const $ = id => document.getElementById(id);
+const fmt = (v, d) => (v === Infinity ? '> 6' : (isFinite(v) ? Number(v).toLocaleString('en-GB', {minimumFractionDigits:d, maximumFractionDigits:d}) : '–'));
+const money = v => '£' + fmt(v, 0);
+const tip = $('tip');
+function showTip(html, ev){ tip.innerHTML = html; tip.style.display='block'; const x = Math.min(ev.clientX + 14, innerWidth - 290); tip.style.left = x + 'px'; tip.style.top = (ev.clientY + 14) + 'px'; }
+function hideTip(){ tip.style.display='none'; }
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+function esc(s){ return String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+
+/* ---------- state ---------- */
+let model = E.clone(E.BASE);
+let catalog = E.UPGRADES.map(u => ({id:u.id, name:u.name, capex:u.capex, annual:u.annual, note:u.note}));
+let liveUpg = [];
+const upgCat = () => catalog.map(c => Object.assign({}, c, {apply: E.UPGRADES.find(u => u.id === c.id).apply}));
+function effectiveCfg(){ return E.withUpgrades(model, liveUpg, upgCat()); }
+function persist(){ try { localStorage.setItem('cftwin', JSON.stringify({model, catalog, liveUpg})); } catch(e){} }
+try { const s = JSON.parse(localStorage.getItem('cftwin') || 'null'); if (s && s.model && s.model.stations) { model = s.model; catalog = s.catalog || catalog; liveUpg = s.liveUpg || []; } } catch(e){}
+
+/* ---------- tabs ---------- */
+document.querySelectorAll('#nav button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('#nav button').forEach(x => x.classList.toggle('on', x === b));
+  document.querySelectorAll('section.tab').forEach(s => s.classList.toggle('on', s.id === 't-' + b.dataset.t));
+  if (b.dataset.t === 'live') drawLine();
+});
+
+/* ---------- SVG chart helpers ---------- */
+const NS = 'http://www.w3.org/2000/svg';
+function el(tag, attrs, parent){ const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; }
+function niceTicks(lo, hi, n){
+  if (hi === lo) { hi = lo + 1; }
+  const span = hi - lo, step0 = span / n, mag = Math.pow(10, Math.floor(Math.log10(step0)));
+  const step = [1,2,2.5,5,10].map(m => m * mag).find(s => s >= step0);
+  const a = Math.floor(lo / step) * step, b = Math.ceil(hi / step) * step, t = [];
+  for (let v = a; v <= b + step * 1e-9; v += step) t.push(+v.toFixed(10));
+  return t;
+}
+function tickFmt(v){ const a = Math.abs(v); if (a >= 1e6) return (v/1e6).toFixed(a >= 1e7 ? 0 : 1) + 'm'; if (a >= 1e4) return (v/1e3).toFixed(0) + 'k'; return String(+v.toFixed(2)); }
+/* series: [{name, color, dash, pts:[[x,y],...]}] */
+function lineChart(host, series, o){
+  host.innerHTML = '';
+  const W = 560, H = o.h || 260, m = {l:56, r:16, t:12, b:36};
+  const svg = el('svg', {viewBox:`0 0 ${W} ${H}`, role:'img', 'aria-label': o.aria || ''}, host);
+  const all = series.flatMap(s => s.pts);
+  if (!all.length) return;
+  const xs = all.map(p => p[0]), ys = all.map(p => p[1]);
+  let x0 = o.xmin != null ? o.xmin : Math.min(...xs), x1 = Math.max(...xs);
+  let y0 = o.ymin != null ? o.ymin : Math.min(...ys), y1 = Math.max(...ys);
+  if (o.zeroY !== false) y0 = Math.min(0, y0);
+  const yt = niceTicks(y0, y1, 5); y0 = yt[0]; y1 = yt[yt.length-1];
+  if (x1 === x0) x1 = x0 + 1;
+  const X = v => m.l + (v - x0) / (x1 - x0) * (W - m.l - m.r), Y = v => H - m.b - (v - y0) / (y1 - y0) * (H - m.t - m.b);
+  yt.forEach(v => { el('line', {x1:m.l, x2:W-m.r, y1:Y(v), y2:Y(v), stroke: v === 0 ? '#9aa0a6' : css('--grid'), 'stroke-width':1}, svg); const t = el('text', {x:m.l-6, y:Y(v)+4, 'text-anchor':'end', 'font-size':11, fill:css('--ink2')}, svg); t.textContent = tickFmt(v); });
+  const xt = o.xticks || niceTicks(x0, x1, 6).filter(v => v >= x0 && v <= x1);
+  xt.forEach(v => { const t = el('text', {x:X(v), y:H-m.b+16, 'text-anchor':'middle', 'font-size':11, fill:css('--ink2')}, svg); t.textContent = o.xfmt ? o.xfmt(v) : tickFmt(v); });
+  if (o.xlabel) { const t = el('text', {x:(W+m.l)/2, y:H-4, 'text-anchor':'middle', 'font-size':11, fill:css('--ink2')}, svg); t.textContent = o.xlabel; }
+  series.forEach(s => {
+    if (!s.pts.length) return;
+    el('path', {d: s.pts.map((p,i) => (i?'L':'M') + X(p[0]).toFixed(1) + ',' + Y(p[1]).toFixed(1)).join(''), fill:'none', stroke:s.color, 'stroke-width':2, 'stroke-dasharray': s.dash || '', 'stroke-linejoin':'round'}, svg);
+    if (s.markers) s.pts.forEach(p => el('circle', {cx:X(p[0]), cy:Y(p[1]), r:4, fill:s.color, stroke:'#fff', 'stroke-width':2}, svg));
+    if (o.directLabels) { const p = s.pts[s.pts.length-1]; const t = el('text', {x:X(p[0])-4, y:Y(p[1])-7, 'text-anchor':'end', 'font-size':11, fill:css('--ink'), 'font-weight':600}, svg); t.textContent = s.name; }
+  });
+  // hover crosshair
+  const cross = el('line', {y1:m.t, y2:H-m.b, stroke:'#9aa0a6', 'stroke-width':1, visibility:'hidden'}, svg);
+  const dots = series.map(s => el('circle', {r:4, fill:s.color, stroke:'#fff', 'stroke-width':2, visibility:'hidden'}, svg));
+  const hit = el('rect', {x:m.l, y:m.t, width:W-m.l-m.r, height:H-m.t-m.b, fill:'transparent'}, svg);
+  hit.addEventListener('mousemove', ev => {
+    const r = svg.getBoundingClientRect(), px = (ev.clientX - r.left) / r.width * W;
+    const xv = x0 + (px - m.l) / (W - m.l - m.r) * (x1 - x0);
+    let html = '', xs2 = null;
+    series.forEach((s, i) => {
+      if (!s.pts.length) { dots[i].setAttribute('visibility','hidden'); return; }
+      let best = s.pts[0]; for (const p of s.pts) if (Math.abs(p[0]-xv) < Math.abs(best[0]-xv)) best = p;
+      xs2 = best[0];
+      dots[i].setAttribute('cx', X(best[0])); dots[i].setAttribute('cy', Y(best[1])); dots[i].setAttribute('visibility','visible');
+      html += `<div><i style="display:inline-block;width:10px;height:3px;background:${s.color};vertical-align:3px;margin-right:6px"></i>${esc(s.name)}: <b>${o.yfmt ? o.yfmt(best[1]) : fmt(best[1],1)}</b></div>`;
+    });
+    cross.setAttribute('x1', X(xs2)); cross.setAttribute('x2', X(xs2)); cross.setAttribute('visibility','visible');
+    showTip(`<div class="lt">${o.xfmt ? o.xfmt(xs2) : (o.xname || 'x') + ' ' + fmt(xs2, 1)}</div>` + html, ev);
+  });
+  hit.addEventListener('mouseleave', () => { hideTip(); cross.setAttribute('visibility','hidden'); dots.forEach(d => d.setAttribute('visibility','hidden')); });
+  if (series.length > 1 && !o.noLegend) {
+    const lg = document.createElement('div'); lg.className = 'legend';
+    lg.innerHTML = series.map(s => `<span><i style="background:${s.color};height:3px;vertical-align:3px"></i>${esc(s.name)}${s.dash ? ' (dashed)' : ''}</span>`).join('');
+    host.appendChild(lg);
+  }
+}
+/* rows: [{label, parts:{key:value}}], keys:[{k,name,color}] stacked horizontal 0..1 */
+function stackBars(host, rows, keys){
+  host.innerHTML = '';
+  const W = 560, rowH = 30, m = {l:96, r:12, t:6, b:24}, H = m.t + m.b + rows.length * rowH;
+  const svg = el('svg', {viewBox:`0 0 ${W} ${H}`, role:'img', 'aria-label':'Share of time in each state by station'}, host);
+  const X = v => m.l + v * (W - m.l - m.r);
+  [0, .25, .5, .75, 1].forEach(v => { el('line', {x1:X(v), x2:X(v), y1:m.t, y2:H-m.b, stroke:css('--grid')}, svg); const t = el('text', {x:X(v), y:H-8, 'text-anchor':'middle', 'font-size':11, fill:css('--ink2')}, svg); t.textContent = (v*100) + '%'; });
+  rows.forEach((r, i) => {
+    const y = m.t + i * rowH + 6, h = rowH - 12;
+    const t = el('text', {x:m.l-8, y:y+h/2+4, 'text-anchor':'end', 'font-size':12, fill:css('--ink')}, svg); t.textContent = r.label;
+    let acc = 0;
+    keys.forEach(k => {
+      const v = r.parts[k.k] || 0; if (v <= 0) return;
+      const x = X(acc), w = Math.max(0, X(acc + v) - x - 2);
+      const rc = el('rect', {x, y, width:w, height:h, rx:3, fill:k.color}, svg);
+      rc.addEventListener('mousemove', ev => showTip(`<b>${esc(r.label)}</b><br>${k.name}: ${fmt(v*100,1)}%`, ev));
+      rc.addEventListener('mouseleave', hideTip);
+      if (v > 0.09) { const tt = el('text', {x:x + w/2, y:y+h/2+4, 'text-anchor':'middle', 'font-size':11, fill: k.k === 'starved' || k.k === 'blocked' ? '#191919' : '#fff'}, svg); tt.textContent = Math.round(v*100) + '%'; }
+      acc += v;
+    });
+  });
+  const lg = document.createElement('div'); lg.className = 'legend';
+  lg.innerHTML = keys.map(k => `<span><i style="background:${k.color}"></i>${k.name}</span>`).join('');
+  host.appendChild(lg);
+}
+/* signed horizontal bars */
+function effectBars(host, items, unit){
+  host.innerHTML = '';
+  const W = 560, rowH = 26, m = {l:190, r:50, t:6, b:24}, H = m.t + m.b + items.length * rowH;
+  const svg = el('svg', {viewBox:`0 0 ${W} ${H}`, role:'img', 'aria-label':'Effect sizes'}, host);
+  const mx = Math.max(1e-9, ...items.map(i => Math.abs(i.effect)));
+  const ticks = niceTicks(-mx, mx, 4); const lo = ticks[0], hi = ticks[ticks.length-1];
+  const X = v => m.l + (v - lo) / (hi - lo) * (W - m.l - m.r);
+  ticks.forEach(v => { el('line', {x1:X(v), x2:X(v), y1:m.t, y2:H-m.b, stroke: v === 0 ? '#9aa0a6' : css('--grid')}, svg); const t = el('text', {x:X(v), y:H-8, 'text-anchor':'middle', 'font-size':11, fill:css('--ink2')}, svg); t.textContent = tickFmt(v); });
+  items.forEach((it, i) => {
+    const y = m.t + i * rowH + 5, h = rowH - 10;
+    const t = el('text', {x:m.l-8, y:y+h/2+4, 'text-anchor':'end', 'font-size':12, fill:css('--ink'), 'font-weight': it.order === 1 ? 600 : 400}, svg); t.textContent = it.label.length > 30 ? it.label.slice(0,29) + '…' : it.label;
+    const a = X(Math.min(0, it.effect)), b = X(Math.max(0, it.effect));
+    const rc = el('rect', {x:a, y, width:Math.max(1, b-a), height:h, rx:3, fill: it.effect >= 0 ? css('--pos') : css('--neg')}, svg);
+    rc.addEventListener('mousemove', ev => showTip(`<b>${esc(it.label)}</b><br>Effect: ${fmt(it.effect, 3)} ${unit}`, ev)); rc.addEventListener('mouseleave', hideTip);
+    const v = el('text', {x: it.effect >= 0 ? b + 4 : a - 4, y:y+h/2+4, 'text-anchor': it.effect >= 0 ? 'start' : 'end', 'font-size':11, fill:css('--ink2')}, svg); v.textContent = fmt(it.effect, Math.abs(it.effect) < 1 ? 3 : 1);
+  });
+}
+/* grouped vertical bars for two scenarios */
+function groupBars(host, cats, series){
+  host.innerHTML = '';
+  const W = 560, H = 260, m = {l:56, r:10, t:10, b:40};
+  const svg = el('svg', {viewBox:`0 0 ${W} ${H}`, role:'img', 'aria-label':'Cost breakdown by category'}, host);
+  const mx = Math.max(1, ...series.flatMap(s => s.vals));
+  const yt = niceTicks(0, mx, 5), y1 = yt[yt.length-1];
+  const Y = v => H - m.b - v / y1 * (H - m.t - m.b);
+  yt.forEach(v => { el('line', {x1:m.l, x2:W-m.r, y1:Y(v), y2:Y(v), stroke: v === 0 ? '#9aa0a6' : css('--grid')}, svg); const t = el('text', {x:m.l-6, y:Y(v)+4, 'text-anchor':'end', 'font-size':11, fill:css('--ink2')}, svg); t.textContent = tickFmt(v); });
+  const gw = (W - m.l - m.r) / cats.length, bw = Math.min(28, (gw - 14) / series.length);
+  cats.forEach((c, i) => {
+    const gx = m.l + i * gw + (gw - bw * series.length - 2 * (series.length - 1)) / 2;
+    series.forEach((s, j) => {
+      const v = s.vals[i], x = gx + j * (bw + 2), y = Y(Math.max(0, v));
+      const rc = el('rect', {x, y, width:bw, height:Math.max(0, Y(0) - y), fill:s.color}, svg);
+      rc.addEventListener('mousemove', ev => showTip(`<b>${esc(c)}</b><br>${esc(s.name)}: ${money(v)}`, ev)); rc.addEventListener('mouseleave', hideTip);
+    });
+    const t = el('text', {x:m.l + i * gw + gw/2, y:H-m.b+15, 'text-anchor':'middle', 'font-size':11, fill:css('--ink2')}, svg); t.textContent = c;
+  });
+  const lg = document.createElement('div'); lg.className = 'legend';
+  lg.innerHTML = series.map(s => `<span><i style="background:${s.color}"></i>${esc(s.name)}</span>`).join('');
+  host.appendChild(lg);
+}
+function download(name, text, type){ const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], {type: type || 'text/csv'})); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500); }
+const csv = rows => rows.map(r => r.map(v => typeof v === 'string' && /[",\n]/.test(v) ? '"' + v.replace(/"/g,'""') + '"' : v).join(',')).join('\n');
+
+/* ---------- LIVE ---------- */
+const cv = $('cv'), ctx = cv.getContext('2d');
+let sim = null, running = false, acc = 0, lastTs = 0, lastUi = 0, lastRes = null;
+const STATE_COL = {busy:'--busy', blocked:'--blocked', starved:'--starved', down:'--down'};
+const PATH = {x:70, y:70, w:840, h:190};
+const POS = [0.035, 0.175, 0.315, 0.53, 0.70, 0.885];
+function perim(){ return 2 * (PATH.w + PATH.h); }
+function pointAt(f){
+  f = ((f % 1) + 1) % 1; let d = f * perim(); const {x, y, w, h} = PATH;
+  if (d < w) return [x + d, y]; d -= w;
+  if (d < h) return [x + w, y + d]; d -= h;
+  if (d < w) return [x + w - d, y + h]; d -= w;
+  return [x, y + h - d];
+}
+function newSim(){ sim = new E.Sim(effectiveCfg(), +$('seed').value || 1); lastRes = null; updateScenarioLabel(); }
+function updateScenarioLabel(){ const names = liveUpg.map(id => (catalog.find(c => c.id === id) || {}).name).filter(Boolean); $('liveScenario').textContent = (names.length ? 'Options applied: ' + names.join(', ') : 'Current line, no options') + (model.ageYears ? ' · ' + model.ageYears + ' years in service' : ''); }
+function drawLine(){
+  if (!sim) return;
+  const W = cv.width, H = cv.height; ctx.clearRect(0, 0, W, H);
+  ctx.lineWidth = 16; ctx.strokeStyle = '#d6dbe1'; ctx.lineJoin = 'round';
+  ctx.strokeRect(PATH.x, PATH.y, PATH.w, PATH.h);
+  ctx.lineWidth = 1; ctx.strokeStyle = '#b5bcc5'; ctx.setLineDash([4,6]); ctx.strokeRect(PATH.x, PATH.y, PATH.w, PATH.h); ctx.setLineDash([]);
+  // flow arrows
+  ctx.fillStyle = '#8f98a3';
+  [0.1, 0.45, 0.62, 0.96].forEach(f => { const [x,y] = pointAt(f), [x2,y2] = pointAt(f + 0.004); const a = Math.atan2(y2-y, x2-x); ctx.save(); ctx.translate(x,y); ctx.rotate(a); ctx.beginPath(); ctx.moveTo(6,0); ctx.lineTo(-4,-5); ctx.lineTo(-4,5); ctx.fill(); ctx.restore(); });
+  const n = sim.st.length, t = sim.t, T = sim.cfg.transferS;
+  // stations
+  sim.st.forEach((s, i) => {
+    const [x, y] = pointAt(POS[i]); const st = sim.stationState(i);
+    const bw = 104, bh = 52; const above = (y <= PATH.y + 1) || (x >= PATH.x + PATH.w - 1 && y < PATH.y + PATH.h/2);
+    let bx = x - bw/2, by = above ? y - bh - 14 : y + 14;
+    if (x >= PATH.x + PATH.w - 1) { bx = x + 14; by = y - bh/2; }
+    if (x <= PATH.x + 1) { bx = x - bw - 14; by = y - bh/2; }
+    if (y >= PATH.y + PATH.h - 1) { bx = x - bw/2; by = y + 14; }
+    bx = Math.max(4, Math.min(W - bw - 4, bx));
+    ctx.fillStyle = css(STATE_COL[st]); roundRect(bx, by, bw, bh, 8); ctx.fill();
+    ctx.fillStyle = (st === 'starved' || st === 'blocked') ? '#191919' : '#fff';
+    ctx.font = '600 13px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.fillText(s.p.name, bx + bw/2, by + 19);
+    ctx.font = '12px system-ui, sans-serif';
+    const sub = st === 'down' ? 'DOWN ' + Math.ceil(s.downRem/60) + ' min' : st.toUpperCase();
+    ctx.fillText(sub + (s.servers.length > 1 ? ' · ' + s.servers.length + ' lanes' : ''), bx + bw/2, by + 38);
+    // station marker on track
+    ctx.fillStyle = '#4a5560'; ctx.fillRect(x - 3, y - 12, 6, 24);
+    // carriers at station
+    s.servers.forEach((sv, k) => { if (sv.car) drawCar(x + (k - (s.servers.length-1)/2) * 0, y + (s.servers.length > 1 ? (k ? 9 : -9) : 0), sv.car, sv.state === 'done'); });
+  });
+  // carriers on sections
+  for (let i = 0; i < n; i++) {
+    const q = sim.seg[i], fPrev = POS[(i - 1 + n) % n], fEnd = POS[i];
+    const dist = ((fEnd - fPrev) % 1 + 1) % 1;
+    const gap = 26 / perim();
+    q.forEach((e, k) => {
+      const target = dist - gap * (k + 1);
+      const prog = Math.min(1, Math.max(0, (t - e.enter) / Math.max(1, T)));
+      const f = fPrev + Math.max(0.006, prog * target);
+      const [x, y] = pointAt(f); drawCar(x, y, e.car, false);
+    });
+  }
+  // centre info
+  const r = lastRes;
+  ctx.fillStyle = '#5f6368'; ctx.font = '13px system-ui, sans-serif'; ctx.textAlign = 'center';
+  ctx.fillText(`Carriers ${sim.cfg.carriers} · section capacity ${sim.cfg.segCap} · transfer ${sim.cfg.transferS} s · line power ${sim.lastPower.toFixed(2)} kW`, PATH.x + PATH.w/2, PATH.y + PATH.h/2 - 6);
+  if (r) ctx.fillText(`Good ${sim.out.goodAll} · scrap ${sim.out.scrap} · OEE ${fmt(r.oee*100,1)}% · working bottleneck: ${r.workingBottleneck}`, PATH.x + PATH.w/2, PATH.y + PATH.h/2 + 16);
+}
+function roundRect(x, y, w, h, r){ ctx.beginPath(); ctx.moveTo(x+r, y); ctx.arcTo(x+w, y, x+w, y+h, r); ctx.arcTo(x+w, y+h, x, y+h, r); ctx.arcTo(x, y+h, x, y, r); ctx.arcTo(x, y, x+w, y, r); ctx.closePath(); }
+function drawCar(x, y, car, blocked){
+  ctx.beginPath(); ctx.arc(x, y, 8, 0, Math.PI*2);
+  ctx.fillStyle = car.part ? '#102a43' : '#ffffff'; ctx.fill();
+  ctx.lineWidth = 2; ctx.strokeStyle = blocked ? css('--blocked') : '#102a43'; ctx.stroke();
+}
+function hms(s){ s = Math.floor(s); const h = Math.floor(s/3600), m = Math.floor(s%3600/60), x = s%60; return [h,m,x].map(v => String(v).padStart(2,'0')).join(':'); }
+function renderTags(){
+  if (!sim) return;
+  const L = [];
+  const tag = (n, v) => L.push(`<div><span class="n">ns=3;s="${n}"</span> = ${v} <span class="q">Good</span></div>`);
+  tag('Line.Clock', hms(sim.t)); tag('Line.GoodCount', sim.out.goodAll); tag('Line.ScrapCount', sim.out.scrap);
+  tag('Line.Power_kW', sim.lastPower.toFixed(2)); tag('Line.Energy_kWh', sim.kWhAll.toFixed(2));
+  sim.st.forEach((s, i) => {
+    const nm = s.p.name.replace(/\s/g,'');
+    tag(nm + '.State', sim.stationState(i).toUpperCase());
+    tag(nm + '.Processed', s.c.processed);
+    tag(nm + '.Faults', s.c.failures);
+  });
+  $('tags').innerHTML = L.join('');
+}
+function renderKpis(r){
+  const cfg = sim ? sim.cfg : effectiveCfg();
+  const tiles = [
+    ['Good parts', fmt(r.good,0), `scrap ${r.scrap}`],
+    ['Good parts per hour', fmt(r.perHour,1), `demand ${fmt(cfg.demandPerShift / (cfg.shiftMin/60),1)}/h`],
+    ['Line OEE', fmt(r.oee*100,1) + '%', `A ${fmt(r.A*100,1)} × P ${fmt(r.P*100,1)} × Q ${fmt(r.Q*100,1)}`],
+    ['Takt vs bottleneck', fmt(r.takt,1) + ' s', `design bottleneck ${fmt(r.idealCT,1)} s (${r.designBottleneck})`],
+    ['Working bottleneck', r.workingBottleneck, 'highest busy + down share'],
+    ['Mean lead time', fmt(r.leadMean,2) + ' min', `90th percentile ${fmt(r.leadP90,2)} min`],
+    ['Average WIP', fmt(r.wip,2), 'parts on carriers'],
+    ['Energy per good part', fmt(r.kWhPerGood*1000,1) + ' Wh', `${fmt(r.kWh,1)} kWh in total`],
+    ['Cost per good part', '£' + fmt(r.costs.perGood,3), `energy £${fmt(r.costs.energy,0)} · repairs £${fmt(r.costs.repair,0)}`],
+    ['DPMO / sigma level', fmt(r.dpmo,0), `sigma ${fmt(r.sigma,2)} (1.5σ shift)`],
+    ['Breakdowns', fmt(r.failures,0), 'all stations']
+  ];
+  $('tiles').innerHTML = tiles.map(t => `<div class="tile"><div class="k">${t[0]}</div><div class="v">${t[1]}</div><div class="d">${t[2]}</div></div>`).join('');
+  $('kpiNote').textContent = `· statistics exclude the ${cfg.warmupMin}-min warm-up · ${fmt(r.hours*60,0)} min measured`;
+  // station table
+  $('stTable').innerHTML = '<tr><th>Station</th><th>Busy</th><th>Blocked</th><th>Starved</th><th>Down</th><th>Breakdowns</th><th>Processed</th><th>Mean CT (s)</th><th>SD CT (s)</th><th>Availability</th><th>Performance</th><th>Quality</th><th>OEE</th></tr>' +
+    r.stations.map(s => `<tr><td>${s.name}</td><td>${fmt(s.busy*100,1)}%</td><td>${fmt(s.blocked*100,1)}%</td><td>${fmt(s.starved*100,1)}%</td><td>${fmt(s.down*100,1)}%</td><td>${s.failures}</td><td>${s.processed}</td><td>${fmt(s.ctMean,1)}</td><td>${fmt(s.ctSd,2)}</td><td>${fmt(s.A*100,1)}%</td><td>${fmt(s.P*100,1)}%</td><td>${fmt(s.Q*100,2)}%</td><td>${fmt(s.oee*100,1)}%</td></tr>`).join('');
+  // charts
+  const shiftS = cfg.shiftMin * 60, warm = cfg.warmupMin * 60;
+  const ser = sim ? sim.series : [];
+  const base = ser.find(p => p.t >= warm); const g0 = base ? base.good : 0;
+  const act = ser.filter(p => p.t >= warm).map(p => [p.t/60, p.good - g0]);
+  const dem = [[warm/60, 0], [shiftS/60, cfg.demandPerShift * (shiftS - warm) / shiftS]];
+  lineChart($('chCum'), [{name:'Good parts (simulated)', color:css('--s1'), pts:act}, {name:'Demand (pro rata)', color:'#7a828b', dash:'6 5', pts:dem}],
+    {xmin: warm/60, xlabel:'Shift time (min)', xfmt: v => fmt(v,0) + ' min', yfmt: v => fmt(v,0), aria:'Cumulative good parts compared with demand'});
+  stackBars($('chState'), r.stations.map(s => ({label:s.name, parts:{busy:s.busy, blocked:s.blocked, starved:s.starved, down:s.down}})),
+    [{k:'busy', name:'Busy', color:css('--busy')}, {k:'blocked', name:'Blocked', color:css('--blocked')}, {k:'starved', name:'Starved', color:css('--starved')}, {k:'down', name:'Down', color:css('--down')}]);
+}
+function frame(ts){
+  if (!running) return;
+  const dt = Math.min(0.25, (ts - (lastTs || ts)) / 1000); lastTs = ts;
+  acc += dt * (+$('speed').value);
+  let k = 0;
+  while (acc >= 1 && !sim.done() && k < 20000) { sim.step(); acc -= 1; k++; }
+  drawLine();
+  $('clock').textContent = hms(sim.t) + ' / ' + hms(sim.T);
+  if (ts - lastUi > 400) { lastUi = ts; renderTags(); if (sim.t > sim.warm) { lastRes = sim.results(); renderKpis(lastRes); } }
+  if (sim.done()) { running = false; $('bStart').textContent = 'Start'; lastRes = sim.results(); renderKpis(lastRes); renderTags(); drawLine(); return; }
+  requestAnimationFrame(frame);
+}
+$('bStart').onclick = () => {
+  if (!sim || sim.done()) newSim();
+  running = !running; $('bStart').textContent = running ? 'Pause' : 'Resume';
+  if (running) { lastTs = 0; requestAnimationFrame(frame); }
+};
+$('bReset').onclick = () => { running = false; $('bStart').textContent = 'Start'; newSim(); $('clock').textContent = '00:00:00'; drawLine(); renderTags(); };
+$('bShift').onclick = () => { running = false; $('bStart').textContent = 'Start'; newSim(); while (!sim.done()) sim.step(); lastRes = sim.results(); renderKpis(lastRes); renderTags(); drawLine(); $('clock').textContent = hms(sim.t) + ' / ' + hms(sim.T); };
+$('xSeries').onclick = () => { if (!sim) return; download('line_timeseries.csv', csv([['time_s','good_cumulative','line_power_kW'].concat(sim.st.map(s => s.p.name + '_state'))].concat(sim.series.map(p => [p.t, p.good, p.power.toFixed(3)].concat(p.states))))); };
+$('xParts').onclick = () => { if (!sim) return; download('part_log.csv', csv([['part_id','start_s','end_s','lead_time_s','result']].concat(sim.parts.map(p => [p.id, p.start, p.end, p.end - p.start, p.good ? 'good' : 'scrap'])))); };
+$('xCT').onclick = () => { if (!lastRes) return; const S = lastRes.stations, n = Math.max(...S.map(s => s.ctSamples.length)); const rows = [S.map(s => s.name + '_cycle_time_s')]; for (let i = 0; i < n; i++) rows.push(S.map(s => s.ctSamples[i] != null ? s.ctSamples[i].toFixed(2) : '')); download('cycle_times.csv', csv(rows)); };
+$('bReps').onclick = () => {
+  const n = Math.max(2, Math.min(50, +$('nReps').value || 5)), cfg = effectiveCfg();
+  $('bReps').disabled = true; $('repTable').innerHTML = '<tr><td>Running…</td></tr>';
+  setTimeout(() => {
+    const R = E.replicate(cfg, n, +$('seed').value || 1);
+    const keys = Object.keys(E.METRICS);
+    const t = 1.96; // approx 95% interval
+    let h = '<tr><th>Measure</th><th>Mean</th><th>SD</th><th>≈95% interval of mean</th><th>Min</th><th>Max</th></tr>';
+    keys.forEach(k => { const a = R.agg[k], m = E.METRICS[k], hw = t * a.sd / Math.sqrt(n);
+      h += `<tr><td>${m.label}</td><td>${fmt(a.mean,m.fmt)}</td><td>${fmt(a.sd,m.fmt)}</td><td>${fmt(a.mean-hw,m.fmt)} – ${fmt(a.mean+hw,m.fmt)}</td><td>${fmt(Math.min(...a.values),m.fmt)}</td><td>${fmt(Math.max(...a.values),m.fmt)}</td></tr>`; });
+    const bn = {}; R.runs.forEach(r => bn[r.workingBottleneck] = (bn[r.workingBottleneck] || 0) + 1);
+    const sig = E.mean(R.runs.map(r => isFinite(r.sigma) ? r.sigma : 6));
+    h += `<tr><td>DPMO / sigma level</td><td>${fmt(E.mean(R.runs.map(r => r.dpmo)),0)} / ${fmt(sig,2)}</td><td colspan="4" style="text-align:left">Working bottleneck: ${Object.entries(bn).map(([k,v]) => `${k} (${v} of ${n} runs)`).join(', ')}</td></tr>`;
+    $('repTable').innerHTML = h; $('bReps').disabled = false;
+  }, 30);
+};
+
+/* ---------- SETUP ---------- */
+const ST_FIELDS = [['ct','Cycle time (s)',1],['cv','CV',0.01],['servers','Lanes',1],['mtbf','MTBF (min)',1],['mttr','MTTR (min)',0.5],['defect','Defect rate (%)',0.1],['pIdle','Idle power (kW)',0.01],['pBusy','Busy power (kW)',0.01]];
+const GL_FIELDS = [['shiftMin','Planned time per shift (min)',1],['warmupMin','Warm-up excluded (min)',1],['carriers','Number of carriers',1],['segCap','Conveyor section capacity (carriers)',1],['transferS','Transfer time between stations (s)',1],['conveyorKW','Conveyor power (kW)',0.05],['demandPerShift','Demand (good parts per shift)',10],['ageYears','Years in service',1],['ageRate','MTBF loss per year in service (fraction)',0.01]];
+const CO_FIELDS = [['energy','Electricity price (£/kWh)',0.01],['operators','Operators per shift',1],['labourRate','Labour rate (£/h)',0.5],['material','Material cost per part started (£)',0.1],['repairCost','Cost per breakdown repair (£)',5]];
+function numIn(val, step, on){ const i = document.createElement('input'); i.type = 'number'; i.step = step; i.value = val; i.onchange = () => { const v = parseFloat(i.value); if (isFinite(v)) on(v); }; return i; }
+function buildSetup(){
+  const t = $('stEdit'); t.innerHTML = '<tr><th>Station</th>' + ST_FIELDS.map(f => `<th>${f[1]}</th>`).join('') + '</tr>';
+  model.stations.forEach(s => { const tr = document.createElement('tr'); tr.innerHTML = `<td>${s.name}</td>`; ST_FIELDS.forEach(f => { const td = document.createElement('td'); td.appendChild(numIn(s[f[0]], f[2], v => { s[f[0]] = f[0] === 'servers' ? Math.max(1, Math.round(v)) : Math.max(0, v); changed(); })); tr.appendChild(td); }); t.appendChild(tr); });
+  const g = $('glEdit'); g.innerHTML = '';
+  GL_FIELDS.forEach(f => { const tr = document.createElement('tr'); tr.innerHTML = `<td>${f[1]}</td>`; const td = document.createElement('td'); td.appendChild(numIn(model[f[0]], f[2], v => { model[f[0]] = Math.max(0, v); if (f[0] === 'carriers' || f[0] === 'segCap') model[f[0]] = Math.max(1, Math.round(v)); changed(); })); tr.appendChild(td); g.appendChild(tr); });
+  const c = $('costEdit'); c.innerHTML = '';
+  CO_FIELDS.forEach(f => { const tr = document.createElement('tr'); tr.innerHTML = `<td>${f[1]}</td>`; const td = document.createElement('td'); td.appendChild(numIn(model.cost[f[0]], f[2], v => { model.cost[f[0]] = Math.max(0, v); changed(); })); tr.appendChild(td); c.appendChild(tr); });
+  const u = $('upgEdit'); u.innerHTML = '<tr><th>Option</th><th>Effect in the model</th><th>Capital cost (£)</th><th>Annual cost (£/yr)</th></tr>';
+  catalog.forEach(o => { const tr = document.createElement('tr'); tr.innerHTML = `<td>${o.name}</td><td style="text-align:left">${o.note}</td>`; ['capex','annual'].forEach(k => { const td = document.createElement('td'); td.appendChild(numIn(o[k], 100, v => { o[k] = Math.max(0, v); persist(); buildUpgLists(); })); tr.appendChild(td); }); u.appendChild(tr); });
+  buildUpgLists();
+}
+function upgList(host, sel, onch){
+  host.innerHTML = catalog.map(o => `<label><input type="checkbox" value="${o.id}" ${sel.indexOf(o.id) >= 0 ? 'checked' : ''}> ${o.name} <span class="lt">(capex ${money(o.capex)}${o.annual ? ', ' + money(o.annual) + '/yr' : ''})</span></label><div class="note">${o.note}</div>`).join('');
+  host.querySelectorAll('input').forEach(i => i.onchange = () => onch(Array.from(host.querySelectorAll('input:checked')).map(x => x.value)));
+}
+let lccA = [], lccB = ['heatLane2', 'pm'];
+function buildUpgLists(){
+  upgList($('upgLive'), liveUpg, v => { liveUpg = v; changed(); });
+  upgList($('upgA'), lccA, v => { lccA = v; });
+  upgList($('upgB'), lccB, v => { lccB = v; });
+}
+function changed(){ persist(); if (!running) { newSim(); drawLine(); renderTags(); } updateScenarioLabel(); }
+$('bDefaults').onclick = () => { model = E.clone(E.BASE); catalog = E.UPGRADES.map(u => ({id:u.id, name:u.name, capex:u.capex, annual:u.annual, note:u.note})); liveUpg = []; buildSetup(); changed(); };
+$('bSave').onclick = () => download('line_model.json', JSON.stringify({model, catalog, liveUpg}, null, 2), 'application/json');
+$('fLoad').onchange = ev => { const f = ev.target.files[0]; if (!f) return; f.text().then(txt => { try { const s = JSON.parse(txt); if (!s.model || !Array.isArray(s.model.stations)) throw 0; model = s.model; if (s.catalog) catalog = s.catalog; liveUpg = s.liveUpg || []; buildSetup(); changed(); } catch(e) { alertBox('That file is not a saved line model.'); } }); ev.target.value = ''; };
+function alertBox(msg){ $('kpiNote').textContent = msg; }
+
+/* ---------- DOE ---------- */
+const fSel = {carriers:true, heatLanes:true, pressCT:true};
+const fLev = {}; Object.keys(E.FACTORS).forEach(k => fLev[k] = {low:E.FACTORS[k].low, high:E.FACTORS[k].high});
+function buildFactors(){
+  const t = $('facTable'); t.innerHTML = '<tr><th>Use</th><th style="text-align:left">Factor</th><th>Current value</th><th>Low (−1)</th><th>High (+1)</th></tr>';
+  const cfg = effectiveCfg();
+  Object.keys(E.FACTORS).forEach(k => {
+    const F = E.FACTORS[k], tr = document.createElement('tr');
+    const cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = !!fSel[k];
+    cb.onchange = () => { const n = Object.keys(fSel).filter(x => fSel[x]).length; if (cb.checked && n >= 4) { cb.checked = false; $('effNote').textContent = 'Use at most four factors (16 runs).'; return; } fSel[k] = cb.checked; };
+    const td0 = document.createElement('td'); td0.appendChild(cb); tr.appendChild(td0);
+    tr.insertAdjacentHTML('beforeend', `<td style="text-align:left">${F.label}</td><td>${fmt(F.get(cfg),1)}</td>`);
+    ['low','high'].forEach(l => { const td = document.createElement('td'); td.appendChild(numIn(fLev[k][l], 1, v => fLev[k][l] = v)); tr.appendChild(td); });
+    t.appendChild(tr);
+  });
+  $('resp').innerHTML = Object.keys(E.METRICS).map(k => `<option value="${k}">${E.METRICS[k].label}</option>`).join('');
+  $('swF').innerHTML = Object.keys(E.FACTORS).map(k => `<option value="${k}">${E.FACTORS[k].label}</option>`).join('');
+}
+let doeOut = null;
+$('bDoe').onclick = () => {
+  const ks = Object.keys(fSel).filter(k => fSel[k]);
+  if (ks.length < 2) { $('effNote').textContent = 'Select at least two factors.'; return; }
+  const reps = Math.max(1, Math.min(20, +$('doeReps').value || 3)), resp = $('resp').value, M = E.METRICS[resp];
+  const design = E.factorialDesign(ks.length), base = effectiveCfg(), rows = [];
+  let i = 0; $('bDoe').disabled = true;
+  const step = () => {
+    if (i < design.length) {
+      const c = E.clone(base); design[i].forEach((l, j) => E.FACTORS[ks[j]].set(c, l < 0 ? fLev[ks[j]].low : fLev[ks[j]].high));
+      const R = E.replicate(c, reps, 1000 + i * 31);
+      rows.push({coded: design[i], actual: design[i].map((l, j) => l < 0 ? fLev[ks[j]].low : fLev[ks[j]].high), agg: R.agg});
+      i++; $('doeProg').style.width = (100 * i / design.length) + '%'; setTimeout(step, 0); return;
+    }
+    $('bDoe').disabled = false;
+    const y = rows.map(r => r.agg[resp].mean);
+    const eff = E.effects(design, y, ks.map(k => E.FACTORS[k].short)).sort((a, b) => Math.abs(b.effect) - Math.abs(a.effect));
+    doeOut = {ks, rows, resp, eff, reps};
+    $('doeTable').innerHTML = '<tr><th>Run</th>' + ks.map(k => `<th>${E.FACTORS[k].label}</th>`).join('') + `<th>${M.label} (mean)</th><th>SD</th></tr>` +
+      rows.map((r, n) => `<tr><td>${n+1}</td>${r.actual.map((v, j) => `<td>${fmt(v, 1)} <span class="lt">(${r.coded[j] < 0 ? '−' : '+'})</span></td>`).join('')}<td><b>${fmt(r.agg[resp].mean, M.fmt)}</b></td><td>${fmt(r.agg[resp].sd, M.fmt)}</td></tr>`).join('');
+    effectBars($('chEff'), eff, '');
+    const pooledSd = Math.sqrt(E.mean(rows.map(r => r.agg[resp].sd * r.agg[resp].sd)));
+    const seEff = reps > 1 ? 2 * pooledSd / Math.sqrt(design.length * reps) : NaN;
+    $('effNote').innerHTML = `Response: ${M.label}. Blue bars raise the response when the factor moves from low to high; red bars lower it. ` +
+      (isFinite(seEff) ? `Approximate standard error of an effect: ${fmt(seEff, 3)} — treat effects smaller than about ${fmt(2*seEff, 3)} as noise.` : 'Use two or more replications to judge which effects are larger than random noise.');
+    $('xDoe').disabled = false;
+  };
+  $('doeProg').style.width = '0'; setTimeout(step, 20);
+};
+$('xDoe').onclick = () => { if (!doeOut) return; const M = Object.keys(E.METRICS);
+  const rows = [['run'].concat(doeOut.ks.map(k => E.FACTORS[k].label + ' (coded)'), doeOut.ks.map(k => E.FACTORS[k].label), M.map(m => E.METRICS[m].label + ' mean'), M.map(m => E.METRICS[m].label + ' sd'))];
+  doeOut.rows.forEach((r, i) => rows.push([i+1].concat(r.coded, r.actual, M.map(m => r.agg[m].mean.toFixed(4)), M.map(m => r.agg[m].sd.toFixed(4)))));
+  rows.push([]); rows.push(['Effects on ' + E.METRICS[doeOut.resp].label]); doeOut.eff.forEach(e => rows.push([e.label, e.effect.toFixed(4)]));
+  download('factorial_experiment.csv', csv(rows)); };
+$('bSweep').onclick = () => {
+  const k = $('swF').value, F = E.FACTORS[k], a = +$('swA').value, b = +$('swB').value, s = Math.abs(+$('swS').value) || 1, reps = Math.max(1, +$('swR').value || 3);
+  const vals = []; for (let v = Math.min(a,b); v <= Math.max(a,b) + 1e-9 && vals.length < 40; v += s) vals.push(+v.toFixed(6));
+  const base = effectiveCfg(), out = []; let i = 0; $('bSweep').disabled = true;
+  const step = () => {
+    if (i < vals.length) { const c = E.clone(base); F.set(c, vals[i]); out.push({v: vals[i], R: E.replicate(c, reps, 500 + i)}); i++; setTimeout(step, 0); return; }
+    $('bSweep').disabled = false;
+    lineChart($('chSw1'), [{name:'Good parts per hour', color:css('--s1'), markers:true, pts: out.map(o => [o.v, o.R.agg.perHour.mean])}], {xname: F.label, xlabel: F.label, zeroY:true, aria:'Throughput against ' + F.label});
+    lineChart($('chSw2'), [{name:'Mean lead time (min)', color:css('--s2'), markers:true, pts: out.map(o => [o.v, o.R.agg.leadMean.mean])}], {xname: F.label, xlabel: F.label, zeroY:true, yfmt: v => fmt(v,2), aria:'Lead time against ' + F.label});
+    $('chSw1').insertAdjacentHTML('afterbegin', '<div class="lt">Good parts per hour</div>'); $('chSw2').insertAdjacentHTML('afterbegin', '<div class="lt">Mean lead time (min)</div>');
+    $('swTable').innerHTML = `<tr><th>${F.label}</th>` + Object.keys(E.METRICS).map(m => `<th>${E.METRICS[m].label}</th>`).join('') + '<th>WIP ÷ (TH × LT)</th></tr>' +
+      out.map(o => `<tr><td>${fmt(o.v, 1)}</td>${Object.keys(E.METRICS).map(m => `<td>${fmt(o.R.agg[m].mean, E.METRICS[m].fmt)}</td>`).join('')}<td>${fmt(o.R.agg.wip.mean / (o.R.agg.perHour.mean / 60 / E.mean(o.R.runs.map(r => r.total ? r.good / r.total : 1)) * o.R.agg.leadMean.mean), 2)}</td></tr>`).join('');
+  };
+  setTimeout(step, 20);
+};
+
+/* ---------- LCC ---------- */
+const LP = {horizon:8, rate:6, shiftsPerDay:2, daysPerYear:230, demandYear:300000, growth:4, price:6, eolCost:2500, residual:10, co2:0.207};
+const LP_FIELDS = [['horizon','Horizon (years)',1],['rate','Discount rate (%)',0.5],['shiftsPerDay','Shifts per day',1],['daysPerYear','Working days per year',5],['demandYear','Demand in year 1 (good parts)',1000],['growth','Demand growth (% per year)',1],['price','Selling price per good part (£)',0.1],['eolCost','End-of-life decommissioning cost (£)',100],['residual','Residual value of options at end (% of capex)',1],['co2','Grid emission factor (kg CO₂e/kWh)',0.001]];
+function buildLccPar(){
+  const t = $('lccPar'); t.innerHTML = '';
+  LP_FIELDS.forEach(f => { const tr = document.createElement('tr'); tr.innerHTML = `<td>${f[1]}</td>`; const td = document.createElement('td'); td.appendChild(numIn(LP[f[0]], f[2], v => LP[f[0]] = Math.max(0, v))); tr.appendChild(td); t.appendChild(tr); });
+  t.insertAdjacentHTML('beforeend', '<tr><td colspan="2" class="note" style="text-align:left">Electricity price, labour, material and repair costs come from the Model setup tab. The grid factor is an editable estimate; check the current UK government conversion factors.</td></tr>');
+}
+let lccOut = null;
+$('bLcc').onclick = () => {
+  const P = Object.assign({}, LP); P.horizon = Math.max(1, Math.min(20, Math.round(P.horizon)));
+  const reps = Math.max(1, Math.min(10, +$('lccReps').value || 3)), cat = upgCat();
+  $('bLcc').disabled = true; $('lccProg').style.width = '10%';
+  setTimeout(() => {
+    const A = E.lifecycle(model, lccA, cat, P, reps, 77);
+    $('lccProg').style.width = '55%';
+    setTimeout(() => {
+      const B = E.lifecycle(model, lccB, cat, P, reps, 77);
+      $('lccProg').style.width = '100%'; $('bLcc').disabled = false; $('xLcc').disabled = false;
+      lccOut = {A, B, P}; renderLcc();
+    }, 20);
+  }, 20);
+};
+function renderLcc(){
+  const {A, B, P} = lccOut;
+  const nm = ids => ids.length ? ids.map(id => (catalog.find(c => c.id === id) || {}).name).join(', ') : 'current line, no options';
+  // payback: first year cumulative net of B exceeds A
+  let pay = null; for (let y = 0; y <= P.horizon; y++) if (B.cumNet[y] >= A.cumNet[y]) { pay = y; break; }
+  const rows = [
+    ['Options', nm(lccA), nm(lccB)],
+    ['Capital cost (year 0)', money(A.capex), money(B.capex)],
+    ['Lifecycle cost, NPV', money(A.npv), money(B.npv)],
+    ['Lifecycle cost per part sold', '£' + fmt(A.perPart, 3), '£' + fmt(B.perPart, 3)],
+    ['Parts sold over life', fmt(A.soldTotal, 0), fmt(B.soldTotal, 0)],
+    ['Unmet demand over life', fmt(A.shortfall, 0), fmt(B.shortfall, 0)],
+    ['Energy over life (MWh)', fmt(A.kWhTotal/1000, 1), fmt(B.kWhTotal/1000, 1)],
+    ['CO₂e over life (t)', fmt(A.co2/1000, 1), fmt(B.co2/1000, 1)],
+    ['Net present value of cash flow', money(A.net), money(B.net)]
+  ];
+  $('lccSum').innerHTML = '<tr><th></th><th>Scenario A</th><th>Scenario B</th></tr>' + rows.map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join('');
+  const d = B.net - A.net;
+  $('lccNote').textContent = `B − A: NPV ${d >= 0 ? '+' : '−'}${money(Math.abs(d))}. ` + (pay == null ? 'B does not recover its extra cost within the horizon.' : pay === 0 ? 'B is no worse than A from year 0.' : `B overtakes A in cumulative discounted net cash in year ${pay}.`) + ' Net cash = revenue from parts sold − all costs, discounted.';
+  const yrs = [0].concat(A.years.map(y => y.year));
+  lineChart($('chLcc'), [{name:'Scenario A', color:css('--s1'), markers:true, pts: yrs.map((y, i) => [y, A.cumNet[i]])}, {name:'Scenario B', color:css('--s2'), markers:true, pts: yrs.map((y, i) => [y, B.cumNet[i]])}],
+    {zeroY:true, xticks: yrs, xlabel:'Year', xfmt: v => 'Year ' + v, yfmt: v => money(v), directLabels:false, aria:'Cumulative discounted net cash flow by year'});
+  const cats = ['Capital', 'Energy', 'Labour', 'Repairs', 'Material', 'Fixed', 'End of life'];
+  const sumD = (L, f) => L.years.reduce((a, y) => a + f(y) / Math.pow(1 + P.rate/100, y.year), 0);
+  const vals = L => [L.capex, sumD(L, y => y.energy), sumD(L, y => y.labour), sumD(L, y => y.repairs), sumD(L, y => y.material), sumD(L, y => y.fixed), sumD(L, y => y.eol)];
+  groupBars($('chLccBar'), cats, [{name:'Scenario A', color:css('--s1'), vals: vals(A)}, {name:'Scenario B', color:css('--s2'), vals: vals(B)}]);
+  renderLccYears();
+}
+function renderLccYears(){
+  if (!lccOut) return; const L = lccOut[$('lccShow').value];
+  $('lccYears').innerHTML = '<tr><th>Year</th><th>Age</th><th>Capacity</th><th>Demand</th><th>Sold</th><th>Unmet</th><th>Energy (kWh)</th><th>Energy £</th><th>Labour £</th><th>Repairs £</th><th>Material £</th><th>Fixed £</th><th>End of life £</th><th>Total cost £</th><th>Revenue £</th><th>Discounted net £</th></tr>' +
+    `<tr><td>0</td><td></td><td colspan="11" style="text-align:left">Capital cost of options</td><td>${fmt(L.capex,0)}</td><td></td><td>${fmt(L.capex ? -L.capex : 0,0)}</td></tr>` +
+    L.years.map(y => `<tr><td>${y.year}</td><td>${y.age}</td><td>${fmt(y.cap,0)}</td><td>${fmt(y.demand,0)}</td><td>${fmt(y.sold,0)}</td><td>${fmt(y.shortfall,0)}</td><td>${fmt(y.kWh,0)}</td><td>${fmt(y.energy,0)}</td><td>${fmt(y.labour,0)}</td><td>${fmt(y.repairs,0)}</td><td>${fmt(y.material,0)}</td><td>${fmt(y.fixed,0)}</td><td>${fmt(y.eol,0)}</td><td>${fmt(y.cost,0)}</td><td>${fmt(y.revenue,0)}</td><td>${fmt(y.discNet,0)}</td></tr>`).join('');
+}
+$('lccShow').onchange = renderLccYears;
+$('xLcc').onclick = () => { if (!lccOut) return; const rows = [['scenario','year','age','capacity','demand','sold','unmet','kWh','energy_gbp','labour_gbp','repairs_gbp','material_gbp','fixed_gbp','eol_gbp','total_cost_gbp','revenue_gbp','discounted_net_gbp']];
+  ['A','B'].forEach(s => { const L = lccOut[s]; rows.push([s, 0, '', '', '', '', '', '', '', '', '', '', '', '', L.capex, 0, -L.capex]); L.years.forEach(y => rows.push([s, y.year, y.age, y.cap.toFixed(0), y.demand.toFixed(0), y.sold.toFixed(0), y.shortfall.toFixed(0), y.kWh.toFixed(1), y.energy.toFixed(2), y.labour.toFixed(2), y.repairs.toFixed(2), y.material.toFixed(2), y.fixed.toFixed(2), y.eol.toFixed(2), y.cost.toFixed(2), y.revenue.toFixed(2), y.discNet.toFixed(2)])); });
+  download('lifecycle_cost.csv', csv(rows)); };
+
+/* ---------- init ---------- */
+buildSetup(); buildFactors(); buildLccPar();
+document.querySelector('#nav button[data-t="doe"]').addEventListener('click', buildFactors);
+newSim(); drawLine(); renderTags();
+$('bShift').click();
+})();
+</script>
+</body>
+</html>
